@@ -32,7 +32,9 @@ function makeModel() {
     return null;
   }
   const provider = createGoogleGenerativeAI({ apiKey: key });
-  return provider("gemini-flash-latest");
+  // flash-latest = 2.5-flash with thinking=true → 90s function budget'ı patlatıyor;
+  // 3.5-flash-lite non-thinking vision + hızlı (maarif OCR/OMR'daki aynı fix).
+  return provider("gemini-3.5-flash-lite");
 }
 
 export async function POST(req: Request) {
