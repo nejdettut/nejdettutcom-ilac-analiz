@@ -2,7 +2,7 @@ import { IlacAnalizApp } from "@/components/ilac-analiz-app";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto max-w-6xl px-6 py-10 sm:py-14">
+    <main className="mx-auto max-w-6xl px-6 py-10 sm:py-14 print:py-0">
       <header className="mb-10 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-brand-teal">
@@ -21,7 +21,7 @@ export default function HomePage() {
         </div>
         <a
           href="https://www.nejdettut.com/projeler/ilac-analiz-asistani"
-          className="rounded-full border border-slate-300 bg-white/70 px-4 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-slate-100"
+          className="print:hidden rounded-full border border-slate-300 bg-white/70 px-4 py-2 text-xs font-medium text-slate-700 shadow-sm backdrop-blur transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-slate-100"
         >
           ← nejdettut.com&apos;a dön
         </a>

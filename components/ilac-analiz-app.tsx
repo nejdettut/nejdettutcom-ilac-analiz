@@ -13,6 +13,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { MAX_SOURCE_BYTES, prepareImage } from "@/lib/image";
 import { cn } from "@/lib/utils";
 
 type IlacInfo = {
@@ -59,28 +60,40 @@ export function IlacAnalizApp() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<IlacInfo | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
-  function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
+  async function onFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target;
+    const f = input.files?.[0];
+    // Reset so that picking the same file again still fires onChange.
+    input.value = "";
     if (!f) return;
-    if (!f.type.startsWith("image/")) {
+    if (f.type && !f.type.startsWith("image/")) {
       setError("Sadece resim dosyaları kabul edilir.");
       return;
     }
-    if (f.size > 5 * 1024 * 1024) {
-      setError("Dosya 5 MB'tan büyük olamaz.");
+    if (f.size > MAX_SOURCE_BYTES) {
+      setError("Fotoğraf 30 MB'tan büyük olamaz.");
       return;
     }
     setError(null);
     setResult(null);
-    setFile(f);
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview(URL.createObjectURL(f));
-    e.target.value = "";
+    setPreparing(true);
+    try {
+      const prepared = await prepareImage(f);
+      setFile(prepared);
+      if (preview) URL.revokeObjectURL(preview);
+      setPreview(URL.createObjectURL(prepared));
+    } catch {
+      clearImage();
+      setError("Bu fotoğraf açılamadı. Lütfen JPG veya PNG biçiminde bir fotoğraf seç.");
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function clearImage() {
@@ -102,11 +115,13 @@ export function IlacAnalizApp() {
       const form = new FormData();
       form.append("image", file);
       const r = await fetch("/api/analyze", { method: "POST", body: form });
-      const data = await r.json();
-      if (!r.ok) setError(data.error ?? "Bilinmeyen hata.");
-      else setResult(data as IlacInfo);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Ağ hatası.");
+      // Platform errors (timeout, payload too large) are not JSON.
+      const data = await r.json().catch(() => null);
+      if (!r.ok || !data) {
+        setError(data?.error ?? "Sunucu yanıt veremedi. Lütfen biraz sonra tekrar dene.");
+      } else setResult(data as IlacInfo);
+    } catch {
+      setError("Bağlantı hatası. İnternetini kontrol edip tekrar dene.");
     } finally {
       setLoading(false);
     }
@@ -115,7 +130,7 @@ export function IlacAnalizApp() {
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       {/* Input column */}
-      <div className="space-y-4 lg:col-span-2">
+      <div className="space-y-4 lg:col-span-2 print:hidden">
         <div className={CARD}>
           <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -134,7 +149,8 @@ export function IlacAnalizApp() {
                 <button
                   type="button"
                   onClick={clearImage}
-                  className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-slate-900/80 text-white hover:bg-slate-900"
+                  disabled={loading}
+                  className="disabled:opacity-50 absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-slate-900/80 text-white hover:bg-slate-900"
                   aria-label="Fotoğrafı kaldır"
                 >
                   <X className="size-4" />
@@ -158,7 +174,7 @@ export function IlacAnalizApp() {
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                disabled={loading}
+                disabled={loading || preparing}
                 className={BTN_OUTLINE}
               >
                 <Upload className="size-3.5" />
@@ -167,7 +183,7 @@ export function IlacAnalizApp() {
               <button
                 type="button"
                 onClick={() => cameraRef.current?.click()}
-                disabled={loading}
+                disabled={loading || preparing}
                 className={BTN_OUTLINE}
               >
                 <Camera className="size-3.5" />
@@ -193,10 +209,15 @@ export function IlacAnalizApp() {
             <button
               type="button"
               onClick={run}
-              disabled={loading || !file}
+              disabled={loading || preparing || !file}
               className={BTN_PRIMARY}
             >
-              {loading ? (
+              {preparing ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Fotoğraf hazırlanıyor…
+                </>
+              ) : loading ? (
                 <>
                   <Loader2 className="size-3.5 animate-spin" />
                   Analiz ediliyor…
@@ -210,7 +231,7 @@ export function IlacAnalizApp() {
             </button>
 
             <p className={cn("text-[11px]", MUTED_TEXT)}>
-              Saatte 8 analiz · maks. 5 MB. Google Gemini Vision kullanılır;
+              Saatte 8 analiz · büyük fotoğraflar otomatik küçültülür. Google Gemini Vision kullanılır;
               fotoğraf saklanmaz.
             </p>
           </div>
@@ -225,7 +246,7 @@ export function IlacAnalizApp() {
       </div>
 
       {/* Output column */}
-      <div className="space-y-4 lg:col-span-3">
+      <div className="space-y-4 lg:col-span-3 print:col-span-5">
         {error ? (
           <div
             role="alert"
@@ -316,7 +337,7 @@ export function IlacAnalizApp() {
                   </div>
                 </div>
               ) : null}
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2 print:hidden">
                 <button
                   type="button"
                   onClick={() => window.print()}

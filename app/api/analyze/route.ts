@@ -1,28 +1,31 @@
 import "server-only";
 import { generateObject } from "ai";
-import { google, createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
+// Gemini does not enforce list lengths, so trim instead of failing validation.
+const list = (max: number) => z.array(z.string()).transform((a) => a.slice(0, max));
 
 const IlacInfoSchema = z.object({
   detected: z.boolean(),
   confidence: z.enum(["dusuk", "orta", "yuksek"]),
   productName: z.string(),
-  activeIngredients: z.array(z.string()).max(10),
+  activeIngredients: list(10),
   dosageForm: z.string(),
   strength: z.string(),
-  indicationsPlain: z.array(z.string()).max(6),
-  commonSideEffectsPlain: z.array(z.string()).max(8),
-  warnings: z.array(z.string()).max(8),
+  indicationsPlain: list(6),
+  commonSideEffectsPlain: list(8),
+  warnings: list(8),
   interactionsNote: z.string(),
   storage: z.string(),
   prescriptionRequired: z.boolean(),
-  readFromBox: z.array(z.string()).max(12),
+  readFromBox: list(12),
   notes: z.string(),
 });
 
@@ -65,7 +68,7 @@ export async function POST(req: Request) {
     return json({ error: "Sadece resim dosyaları kabul edilir." }, 400);
   }
   if (file.size > MAX_IMAGE_BYTES) {
-    return json({ error: "Görsel 5 MB'tan büyük olamaz." }, 413);
+    return json({ error: "Görsel 4 MB'tan büyük olamaz." }, 413);
   }
 
   const model = makeModel();
@@ -127,6 +130,3 @@ function json(body: unknown, status = 200): Response {
     headers: { "Content-Type": "application/json" },
   });
 }
-
-// keep imported for ts
-void google;

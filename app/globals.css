@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Dark colours apply on screen only, so printouts stay readable. */
+@custom-variant dark (@media screen and (prefers-color-scheme: dark));
+
 @theme {
   --color-brand-navy: #0f766e;
   --color-brand-turquoise: #0891b2;
@@ -43,7 +46,7 @@ body {
   min-height: 100vh;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   body {
     color: #e2e8f0;
     background:
